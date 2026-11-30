@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import * as eventsApi from "@api/events.api";
 import { useCreateEvent, useDeleteEvent, useEvents, useUpdateEvent } from "@hooks/useEvents";
+import { useCheckInEvents } from "@hooks/useTickets";
 import {
   FALLBACK_CALENDAR_EVENTS,
   getCalendarEventType,
@@ -411,6 +412,18 @@ export default function ManageEvents() {
   const createEvent = useCreateEvent();
   const updateEvent = useUpdateEvent();
   const deleteEventMutation = useDeleteEvent();
+  // Cumbres: no son eventos del calendario (agrupan varios), así que su lista de
+  // asistentes se abre por el slug "cumbre-<año>". Siempre se muestra la del año
+  // siguiente y cualquier otra que ya tenga boletos.
+  const { data: checkInEvents } = useCheckInEvents();
+  const cumbres = useMemo(() => {
+    const years = new Set<string>([String(new Date().getFullYear() + 1)]);
+    for (const option of checkInEvents ?? []) {
+      const year = option.title.match(/^cumbre\s*(\d{4})$/i)?.[1];
+      if (year) years.add(year);
+    }
+    return [...years].sort().map((year) => ({ slug: `cumbre-${year}`, title: `Cumbre ${year}` }));
+  }, [checkInEvents]);
   // Eventos reales sin imagen capturada heredan el flyer curado del calendario,
   // igual que hace el sitio público, para no mostrarse como "pendientes".
   const apiEvents = useMemo(
@@ -768,6 +781,30 @@ const selectedIsNew = selectedId === "new";
           >
             <PlusIcon /> Añadir evento
           </button>
+
+          <p className="mt-8 text-[10px] uppercase tracking-[0.3em] text-ink-400">
+            Cumbres
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-ink-500">
+            Se venden por HubSpot como “Cumbre 2027” (sin fecha). No aparecen en el calendario.
+          </p>
+          <div className="mt-3 space-y-1">
+            {cumbres.map((cumbre) => (
+              <div key={cumbre.slug} className="flex items-center gap-1">
+                <span className="flex min-h-11 min-w-0 flex-1 items-center gap-3 px-3 text-sm text-ink-700">
+                  <MegaphoneIcon />
+                  <span className="min-w-0 flex-1 truncate">{cumbre.title}</span>
+                </span>
+                <Link
+                  to={`/admin/eventos/${cumbre.slug}/asistentes`}
+                  title="Ver asistentes"
+                  className="shrink-0 rounded-full border border-ink-900/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-600 hover:bg-cream-200"
+                >
+                  Asistentes
+                </Link>
+              </div>
+            ))}
+          </div>
 
           {!selectedIsNew && (
             <button
